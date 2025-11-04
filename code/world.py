@@ -23,6 +23,9 @@ BOARD_PATH = join(CODE_PATH, 'runs')
 FILE_PATH = join(CODE_PATH, 'checkpoints')
 import sys
 sys.path.append(join(CODE_PATH, 'sources'))
+# ensure the top-level code folder is on sys.path so modules like `sampling.py`
+# in `code/` can be imported as `import sampling` when the C++ extension is not used.
+sys.path.append(CODE_PATH)
 
 
 if not os.path.exists(FILE_PATH):

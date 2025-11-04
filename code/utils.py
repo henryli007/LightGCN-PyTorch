@@ -17,16 +17,36 @@ from model import PairWiseModel
 from sklearn.metrics import roc_auc_score
 import random
 import os
-try:
-    from cppimport import imp_from_filepath
-    from os.path import join, dirname
-    path = join(dirname(__file__), "sources/sampling.cpp")
-    sampling = imp_from_filepath(path)
-    sampling.seed(world.seed)
-    sample_ext = True
-except:
-    world.cprint("Cpp extension not loaded")
-    sample_ext = False
+# Sampling extension: prefer C++ extension if explicitly enabled via
+# environment variable ENABLE_SAMPLING_EXT=1. Otherwise fall back to a
+# pure-Python `sampling` module (code/sampling.py) if available.
+enable_ext = os.environ.get('ENABLE_SAMPLING_EXT', '0') == '1'
+sample_ext = False
+if enable_ext:
+    try:
+        # import cppimport dynamically to avoid static import errors in IDEs
+        import importlib
+        cppimport = importlib.import_module('cppimport')
+        imp_from_filepath = cppimport.imp_from_filepath
+        from os.path import join, dirname
+        path = join(dirname(__file__), "sources/sampling.cpp")
+        sampling = imp_from_filepath(path)
+        sampling.seed(world.seed)
+        sample_ext = True
+    except Exception as e:
+        world.cprint(f"Cpp extension not loaded: {e}")
+        sample_ext = False
+else:
+    # try pure python fallback (code/sampling.py)
+    try:
+        import sampling
+        sampling.seed(world.seed)
+        sampling_ext = True
+        sample_ext = True
+        world.cprint("Using pure-Python sampling module")
+    except Exception:
+        world.cprint("Cpp extension disabled (set ENABLE_SAMPLING_EXT=1 to enable)")
+        sample_ext = False
 
 
 class BPRLoss:

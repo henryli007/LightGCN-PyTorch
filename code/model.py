@@ -86,7 +86,8 @@ class LightGCN(BasicModel):
                  dataset:BasicDataset):
         super(LightGCN, self).__init__()
         self.config = config
-        self.dataset : dataloader.BasicDataset = dataset
+        # use the imported BasicDataset type for annotation to avoid referencing the module name
+        self.dataset: BasicDataset = dataset
         self.__init_weight()
 
     def __init_weight(self):
@@ -125,7 +126,8 @@ class LightGCN(BasicModel):
         random_index = random_index.int().bool()
         index = index[random_index]
         values = values[random_index]/keep_prob
-        g = torch.sparse.FloatTensor(index.t(), values, size)
+        # use sparse_coo_tensor for broader compatibility across torch versions
+        g = torch.sparse_coo_tensor(index.t().long(), values, size)
         return g
     
     def __dropout(self, keep_prob):

@@ -145,8 +145,11 @@ class LastFM(BasicDataset):
             first_sub = torch.stack([user_dim, item_dim + self.n_users])
             second_sub = torch.stack([item_dim+self.n_users, user_dim])
             index = torch.cat([first_sub, second_sub], dim=1)
-            data = torch.ones(index.size(-1)).int()
-            self.Graph = torch.sparse.IntTensor(index, data, torch.Size([self.n_users+self.m_items, self.n_users+self.m_items]))
+            # build sparse adjacency in COO format (indices shape: [2, nnz])
+            index = index.long()
+            data = torch.ones(index.size(1), dtype=torch.float32)
+            # use sparse_coo_tensor for better compatibility
+            self.Graph = torch.sparse_coo_tensor(index, data, torch.Size([self.n_users + self.m_items, self.n_users + self.m_items]))
             dense = self.Graph.to_dense()
             D = torch.sum(dense, dim=1).float()
             D[D==0.] = 1.
@@ -154,9 +157,12 @@ class LastFM(BasicDataset):
             dense = dense/D_sqrt
             dense = dense/D_sqrt.t()
             index = dense.nonzero()
-            data  = dense[dense >= 1e-9]
+            data = dense[dense >= 1e-9]
             assert len(index) == len(data)
-            self.Graph = torch.sparse.FloatTensor(index.t(), data, torch.Size([self.n_users+self.m_items, self.n_users+self.m_items]))
+            # indices: (nnz, 2) -> transpose to shape (2, nnz)
+            inds = index.t().long()
+            vals = data.float()
+            self.Graph = torch.sparse_coo_tensor(inds, vals, torch.Size([self.n_users + self.m_items, self.n_users + self.m_items]))
             self.Graph = self.Graph.coalesce().to(world.device)
         return self.Graph
 
@@ -323,11 +329,12 @@ class Loader(BasicDataset):
 
     def _convert_sp_mat_to_sp_tensor(self, X):
         coo = X.tocoo().astype(np.float32)
-        row = torch.Tensor(coo.row).long()
-        col = torch.Tensor(coo.col).long()
+        # construct indices and values from scipy coo
+        row = torch.from_numpy(coo.row).long()
+        col = torch.from_numpy(coo.col).long()
         index = torch.stack([row, col])
-        data = torch.FloatTensor(coo.data)
-        return torch.sparse.FloatTensor(index, data, torch.Size(coo.shape))
+        data = torch.from_numpy(coo.data).float()
+        return torch.sparse_coo_tensor(index, data, torch.Size(coo.shape))
         
     def getSparseGraph(self):
         print("loading adjacency matrix")

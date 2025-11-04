@@ -22,6 +22,40 @@ from sklearn.metrics import roc_auc_score
 
 CORES = multiprocessing.cpu_count() // 2
 
+import os
+
+# determine whether to enable the C++ sampling extension.
+# By default, we disable it unless the environment variable
+# ENABLE_SAMPLING_EXT is set to '1'. To enable, run in cmd:
+#    set ENABLE_SAMPLING_EXT=1
+enable_ext = os.environ.get('ENABLE_SAMPLING_EXT', '0') == '1'
+sample_ext = False
+if enable_ext:
+    try:
+        # import cppimport dynamically to avoid static import errors in IDEs
+        import importlib
+        cppimport = importlib.import_module('cppimport')
+        imp_from_filepath = cppimport.imp_from_filepath
+        from os.path import join, dirname
+        path = join(dirname(__file__), "sources/sampling.cpp")
+        sampling = imp_from_filepath(path)
+        sampling.seed(world.seed)
+        sample_ext = True
+    except Exception as e:
+        world.cprint(f"Cpp extension not loaded: {e}")
+        sample_ext = False
+else:
+    # Try to use pure-Python sampling implementation if available (fallback)
+    try:
+        import sampling
+        sampling.seed(world.seed)
+        sampling_ext = True
+        sample_ext = True
+        world.cprint("Using pure-Python sampling module")
+    except Exception:
+        world.cprint("Cpp extension disabled (set ENABLE_SAMPLING_EXT=1 to enable)")
+        sampling_ext = False
+
 
 def BPR_train_original(dataset, recommend_model, loss_class, epoch, neg_k=1, w=None):
     Recmodel = recommend_model

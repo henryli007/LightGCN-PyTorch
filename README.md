@@ -3,7 +3,7 @@
 
 2020-09:
 * Change the print format of each epoch
-* Add Cpp Extension in  `code/sources/`  for negative sampling. To use the extension, please install `pybind11` and `cppimport` under your environment
+* Negative sampling: project provides a pure-Python sampler (`code/sampling.py`) and previously included an optional C++ extension. The code now defaults to the Python implementation for portability. If you want to enable the C++ extension for speed, restore `code/sources/sampling.cpp`, install `pybind11` and `cppimport`, and set the environment variable `ENABLE_SAMPLING_EXT=1` before running.
 
 ---
 
